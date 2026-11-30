@@ -9,10 +9,12 @@ import { SocksClient, type SocksClientError, type SocksProxy } from 'socks';
 import type { Socket } from './socket.js';
 import { createCustomStatusHttpResponse, socksErrorMessageToStatusCode } from './statuses.js';
 import { countTargetBytes } from './utils/count_target_bytes.js';
+import { linkTunnelSockets } from './utils/link_tunnel_sockets.js';
 
 export interface HandlerOpts {
     upstreamProxyUrlParsed: URL;
     customTag?: unknown;
+    halfClosedTunnelTimeoutMillis: number;
 }
 
 interface ChainSocksOpts {
@@ -99,28 +101,7 @@ export const chainSocks = async ({
 
     countTargetBytes(sourceSocket, targetSocket);
 
-    sourceSocket.pipe(targetSocket);
-    targetSocket.pipe(sourceSocket);
-
-    // Once target socket closes forcibly, the source socket gets paused.
-    // We need to enable flowing, otherwise the socket would remain open indefinitely.
-    // Nothing would consume the data, we just want to close the socket.
-    targetSocket.on('close', () => {
-        sourceSocket.resume();
-
-        if (sourceSocket.writable) {
-            sourceSocket.end();
-        }
-    });
-
-    // Same here.
-    sourceSocket.on('close', () => {
-        targetSocket.resume();
-
-        if (targetSocket.writable) {
-            targetSocket.end();
-        }
-    });
+    linkTunnelSockets(sourceSocket, targetSocket, handlerOpts.halfClosedTunnelTimeoutMillis);
 
     targetSocket.on('error', (error) => {
         server.log(proxyChainId, `Chain SOCKS Destination Socket Error: ${error.stack}`);

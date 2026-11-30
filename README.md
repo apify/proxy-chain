@@ -46,6 +46,13 @@ const server = new Server({
     // Enables verbose logging
     verbose: true,
 
+    // How long (in milliseconds) a CONNECT tunnel may stay idle once one of its sides has finished
+    // sending or has closed. Both of its sockets are destroyed after that, so that a peer that never
+    // closes its end cannot keep them open forever. The tunnel is checked once per this period,
+    // so it is destroyed after being idle for at least this long and for less than twice as long.
+    // Tunnels with both sides open are not affected. By default 60000, set to 0 to disable.
+    halfClosedTunnelTimeoutMillis: 60000,
+
     // Custom user-defined function to authenticate incoming proxy requests,
     // and optionally provide the URL to chained upstream proxy.
     // The function must return an object (or promise resolving to the object) with the following signature:
@@ -496,6 +503,9 @@ server.on('tunnelConnectFailed', ({ proxyChainId, response, socket, head, custom
 });
 ```
 
+The `socket` is destroyed as soon as the listeners of this event return, so read whatever you need
+from it, such as `socket.remoteAddress`, synchronously.
+
 ## Helper functions
 
 The package also provides several utility functions.
@@ -565,6 +575,7 @@ The optional `options` parameter is an object with the following properties:
 - `hostname: String` - Local hostname to listen at. By default `127.0.0.1`.
 - `ignoreProxyCertificate` - For HTTPS proxy, ignore certificate errors in proxy requests. Useful for proxy with self-signed certificate. By default `false`.
 - `verbose: Boolean` - If `true`, the functions logs a lot. By default `false`.
+- `halfClosedTunnelTimeoutMillis: Number` - Same as the `Server` option of the same name. By default `60000`.
 
 The result of the function is a local endpoint in a form of `hostname:port`,
 where `hostname` is the address the tunnel actually bound to. IPv6 addresses are
