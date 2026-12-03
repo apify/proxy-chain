@@ -10,6 +10,7 @@ import { badGatewayStatusCodes, createCustomStatusHttpResponse, errorCodeToStatu
 import type { SocketWithPreviousStats } from './utils/count_target_bytes.js';
 import { countTargetBytes } from './utils/count_target_bytes.js';
 import { getBasicAuthorizationHeader } from './utils/get_basic.js';
+import { linkTunnelSockets } from './utils/link_tunnel_sockets.js';
 
 interface Options {
     method: string;
@@ -29,6 +30,7 @@ export interface HandlerOpts {
     customTag?: unknown;
     httpAgent?: http.Agent;
     httpsAgent?: https.Agent;
+    halfClosedTunnelTimeoutMillis: number;
 }
 
 interface ChainOpts {
@@ -137,8 +139,6 @@ export const chain = (
                 sourceSocket.end(createCustomStatusHttpResponse(status, `UPSTREAM${statusCode}`));
             }
 
-            targetSocket.end();
-
             server.emit('tunnelConnectFailed', {
                 proxyChainId,
                 response,
@@ -146,6 +146,10 @@ export const chain = (
                 socket: targetSocket,
                 head: clientHead,
             });
+
+            // Nothing reads the rest of the refusal, so a graceful end() would never see the socket close.
+            // Destroyed only after the event, so that its listeners can still inspect the socket.
+            targetSocket.destroy();
 
             return;
         }
@@ -165,28 +169,7 @@ export const chain = (
 
         sourceSocket.write(isPlain ? '' : `HTTP/1.1 200 Connection Established\r\n\r\n`);
 
-        sourceSocket.pipe(targetSocket);
-        targetSocket.pipe(sourceSocket);
-
-        // Once target socket closes forcibly, the source socket gets paused.
-        // We need to enable flowing, otherwise the socket would remain open indefinitely.
-        // Nothing would consume the data, we just want to close the socket.
-        targetSocket.on('close', () => {
-            sourceSocket.resume();
-
-            if (sourceSocket.writable) {
-                sourceSocket.end();
-            }
-        });
-
-        // Same here.
-        sourceSocket.on('close', () => {
-            targetSocket.resume();
-
-            if (targetSocket.writable) {
-                targetSocket.end();
-            }
-        });
+        linkTunnelSockets(sourceSocket, targetSocket, handlerOpts.halfClosedTunnelTimeoutMillis);
     });
 
     client.on('error', (error: NodeJS.ErrnoException) => {

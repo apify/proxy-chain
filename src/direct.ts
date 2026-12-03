@@ -6,11 +6,13 @@ import { URL } from 'node:url';
 
 import type { Socket } from './socket.js';
 import { countTargetBytes } from './utils/count_target_bytes.js';
+import { linkTunnelSockets } from './utils/link_tunnel_sockets.js';
 
 export interface HandlerOpts {
     localAddress?: string;
     ipFamily?: number;
     dnsLookup?: typeof dns['lookup'];
+    halfClosedTunnelTimeoutMillis: number;
 }
 
 interface DirectOpts {
@@ -72,28 +74,7 @@ export const direct = (
 
     countTargetBytes(sourceSocket, targetSocket);
 
-    sourceSocket.pipe(targetSocket);
-    targetSocket.pipe(sourceSocket);
-
-    // Once target socket closes forcibly, the source socket gets paused.
-    // We need to enable flowing, otherwise the socket would remain open indefinitely.
-    // Nothing would consume the data, we just want to close the socket.
-    targetSocket.on('close', () => {
-        sourceSocket.resume();
-
-        if (sourceSocket.writable) {
-            sourceSocket.end();
-        }
-    });
-
-    // Same here.
-    sourceSocket.on('close', () => {
-        targetSocket.resume();
-
-        if (targetSocket.writable) {
-            targetSocket.end();
-        }
-    });
+    linkTunnelSockets(sourceSocket, targetSocket, handlerOpts.halfClosedTunnelTimeoutMillis);
 
     const { proxyChainId } = sourceSocket;
 

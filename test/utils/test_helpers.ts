@@ -4,7 +4,7 @@ import type net from 'node:net';
  * `server.address()` is typed as `AddressInfo | string | null`, so every caller that
  * just wants the bound TCP port needs this narrowing.
  */
-export const getServerPort = (server: net.Server): number => {
+export const getServerPort = (server: Pick<net.Server, 'address'>): number => {
     const address = server.address();
     if (address === null || typeof address === 'string') {
         throw new Error('Server is not listening on a TCP port.');

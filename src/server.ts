@@ -25,6 +25,7 @@ import { getTargetStats } from './utils/count_target_bytes.js';
 import { normalizeUrlPort } from './utils/normalize_url_port.js';
 import { parseAuthorizationHeader } from './utils/parse_authorization_header.js';
 import { redactUrl } from './utils/redact_url.js';
+import { resolveHalfClosedTunnelTimeoutMillis } from './utils/resolve_half_closed_tunnel_timeout_millis.js';
 
 export const SOCKS_PROTOCOLS = ['socks:', 'socks4:', 'socks4a:', 'socks5:', 'socks5h:'];
 
@@ -78,6 +79,7 @@ type HandlerOpts = {
     customTag?: unknown;
     httpAgent?: http.Agent;
     httpsAgent?: https.Agent;
+    halfClosedTunnelTimeoutMillis: number;
 };
 
 export type PrepareRequestFunctionOpts = {
@@ -114,6 +116,7 @@ type ServerOptionsBase = {
     prepareRequestFunction?: PrepareRequestFunction;
     verbose?: boolean;
     authRealm?: unknown;
+    halfClosedTunnelTimeoutMillis?: number;
 };
 
 export type HttpServerOptions = ServerOptionsBase & {
@@ -144,6 +147,8 @@ export class Server extends EventEmitter {
     authRealm: unknown;
 
     verbose: boolean;
+
+    halfClosedTunnelTimeoutMillis: number;
 
     server: http.Server | https.Server;
 
@@ -191,6 +196,8 @@ export class Server extends EventEmitter {
      * It should not be used together with `upstreamProxyUrl`.
      * @param [options.authRealm] Realm used in the Proxy-Authenticate header and also in the 'Server' HTTP header. By default it's `ProxyChain`.
      * @param [options.verbose] If true, the server will output logs
+     * @param [options.halfClosedTunnelTimeoutMillis] How long a CONNECT tunnel may stay idle once one of its sides
+     * has finished sending or has closed, before both of its sockets are destroyed. By default 60000, `0` disables it.
      */
     constructor(options: ServerOptions = {}) {
         super();
@@ -205,6 +212,7 @@ export class Server extends EventEmitter {
         this.prepareRequestFunction = options.prepareRequestFunction;
         this.authRealm = options.authRealm || DEFAULT_AUTH_REALM;
         this.verbose = !!options.verbose;
+        this.halfClosedTunnelTimeoutMillis = resolveHalfClosedTunnelTimeoutMillis(options.halfClosedTunnelTimeoutMillis);
 
         // Keep legacy behavior (http) as default behavior.
         this.serverType = options.serverType === 'https' ? 'https' : 'http';
@@ -440,6 +448,7 @@ export class Server extends EventEmitter {
             srcResponse: null,
             customResponseFunction: null,
             customConnectServer: null,
+            halfClosedTunnelTimeoutMillis: this.halfClosedTunnelTimeoutMillis,
         };
 
         this.log((request.socket as Socket).proxyChainId, `!!! Handling ${request.method} ${request.url} HTTP/${request.httpVersion}`);

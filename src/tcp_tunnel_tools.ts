@@ -2,6 +2,7 @@ import net from 'node:net';
 import { URL } from 'node:url';
 
 import { chain } from './chain.js';
+import { resolveHalfClosedTunnelTimeoutMillis } from './utils/resolve_half_closed_tunnel_timeout_millis.js';
 import { validateListenPort } from './utils/validate_listen_port.js';
 
 const runningServers: Record<string, { server: net.Server, connections: Set<net.Socket> }> = {};
@@ -36,6 +37,7 @@ export async function createTunnel(
         hostname?: string;
         verbose?: boolean;
         ignoreProxyCertificate?: boolean;
+        halfClosedTunnelTimeoutMillis?: number;
     },
 ): Promise<string> {
     const parsedProxyUrl = new URL(proxyUrl);
@@ -57,6 +59,8 @@ export async function createTunnel(
     const listenHostname = options?.hostname || DEFAULT_LISTEN_HOSTNAME;
 
     validateListenPort(listenPort);
+
+    const halfClosedTunnelTimeoutMillis = resolveHalfClosedTunnelTimeoutMillis(options?.halfClosedTunnelTimeoutMillis);
 
     if (!isLoopbackHostname(listenHostname)) {
         process.emitWarning(
@@ -98,6 +102,7 @@ export async function createTunnel(
             handlerOpts: {
                 upstreamProxyUrlParsed: parsedProxyUrl,
                 ignoreUpstreamProxyCertificate: options?.ignoreProxyCertificate ?? false,
+                halfClosedTunnelTimeoutMillis,
             },
             server: server as net.Server & { log: typeof log },
             isPlain: true,
