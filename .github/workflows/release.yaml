@@ -79,7 +79,7 @@ jobs:
             # has to be committed to `package.json`.
             - name: Prepare release metadata
               id: metadata
-              uses: apify/actions/git-cliff-release@v1.9.0
+              uses: apify/actions/git-cliff-release@v1.10.0
               with:
                   release_type: ${{ github.event_name == 'workflow_dispatch' && inputs.release_type || 'prerelease' }}
                   custom_version: ${{ inputs.custom_version }}
@@ -112,7 +112,7 @@ jobs:
                   node-version: 26
 
             - name: Install pnpm and dependencies
-              uses: apify/actions/pnpm-install@v1.9.0
+              uses: apify/actions/pnpm-install@v1.10.0
 
             - name: Set the version in package.json
               run: pnpm version --no-git-tag-version --allow-same-version ${{ needs.release_metadata.outputs.version_number }}
@@ -129,7 +129,7 @@ jobs:
             # stops the beta publish from firing on the release commit.
             - name: Create the release commit
               id: commit
-              uses: apify/actions/signed-commit@v1.9.0
+              uses: apify/actions/signed-commit@v1.10.0
               with:
                   message: 'chore(release): v${{ needs.release_metadata.outputs.version_number }} [skip ci]'
                   add: package.json CHANGELOG.md
@@ -157,7 +157,7 @@ jobs:
                   registry-url: 'https://registry.npmjs.org'
 
             - name: Install pnpm and dependencies
-              uses: apify/actions/pnpm-install@v1.9.0
+              uses: apify/actions/pnpm-install@v1.10.0
 
             # A no-op for a stable release, where the release commit already carries this version.
             - name: Set the version to publish
@@ -181,7 +181,7 @@ jobs:
         steps:
             # Creates the `vX.Y.Z` tag on the release commit as a side effect.
             - name: Create the GitHub release
-              uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+              uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
               env:
                   GITHUB_TOKEN: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
               with:
