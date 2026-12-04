@@ -24,7 +24,7 @@ Crawlee and by anyone routing Puppeteer or Playwright through an authenticated p
 
 ## Code style
 
-- Lint rules live in [eslint.config.mjs](eslint.config.mjs), which extends [`@apify/eslint-config`](https://www.npmjs.com/package/@apify/eslint-config). Run `pnpm run lint:fix` to apply what is auto-fixable.
+- Linting is [oxlint](https://oxc.rs) with type-aware rules. Rules live in [oxlint.config.ts](oxlint.config.ts), which extends [`@apify/oxlint-config`](https://www.npmjs.com/package/@apify/oxlint-config). Run `pnpm run lint:fix` to apply what is auto-fixable.
 - There is no formatter. Indentation is 4 spaces from [.editorconfig](.editorconfig).
 - `pnpm run type-check` type-checks `src` and `test` separately, using different tsconfigs. Run it before finishing.
 
