@@ -2,6 +2,9 @@ import { defineConfig } from '@apify/oxlint-config';
 
 export default defineConfig({
     ignorePatterns: ['**/node_modules', '**/dist', 'coverage'],
+    categories: {
+        correctness: 'error',
+    },
     rules: {
         'no-param-reassign': 'off',
         // The preset enables these as `typescript/*` and turns the base rule off. Oxlint treats both names
