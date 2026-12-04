@@ -4,7 +4,7 @@
 
 - `"type": "module"` with `module` and `moduleResolution` set to `NodeNext`, plus `verbatimModuleSyntax`. Relative imports end in `.js`, type-only imports use `import type`, and Node builtins use the `node:` prefix.
 - Files are `snake_case.ts`. Identifiers are `camelCase`, types and classes `PascalCase`, module-level constants `SCREAMING_SNAKE`.
-- Named exports only. `import/no-default-export` is enforced, config files opt out inline.
+- Named exports only. `import/no-default-export` is enforced, config files and tests are exempt.
 - Throw `RequestError(message, statusCode, headers?)` from [`src/request_error.ts`](../../src/request_error.ts) for anything the client should see. Anything else becomes a 500 and a `requestFailed` event.
 - There is no logger dependency. `Server.log(connectionId, message)` prints only when `verbose` is set. Other modules receive `server` in their opts and call `server.log(...)`. That is the only logging seam, do not add `console` calls elsewhere.
 - `dist/` is built by `tsc`. `declarationMap` and `sourceMap` are off on purpose, and the empty `.npmignore` is intentional. Both carry a comment explaining why.
