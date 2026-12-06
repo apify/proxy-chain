@@ -200,7 +200,6 @@ const createTestSuite = ({
         let upstreamProxyRequestCount = 0;
 
         let mainProxyServer: Server | undefined;
-        let mainProxyServerStatisticsInterval: NodeJS.Timeout | undefined;
         const mainProxyServerConnections: Record<number, { groups: string[]; token: string; hostname: string }> = {};
         let mainProxyServerPort: number;
         const mainProxyServerConnectionIds: number[] = [];
@@ -533,7 +532,6 @@ const createTestSuite = ({
 
         // Replacement for it() that checks whether the tests really called the main and upstream proxies
         // Only use this for requests that are supposed to go through, e.g. not invalid credentials
-        // eslint-disable-next-line no-underscore-dangle
         const _it = (description: string, func: () => Promise<unknown>) => {
             it(description, async () => {
                 const upstreamCount = upstreamProxyRequestCount;
@@ -1246,7 +1244,6 @@ const createTestSuite = ({
                 }, []);
 
             expect(closedSomeConnectionsTwice).toStrictEqual([]);
-            if (mainProxyServerStatisticsInterval) clearInterval(mainProxyServerStatisticsInterval);
 
             if (mainProxyServer) {
                 // NOTE: we need to forcibly close pending connections,
@@ -1824,7 +1821,6 @@ describe('Server constructor', () => {
     it('requires httpsOptions when serverType is "https"', () => {
         expect(() => {
             // @ts-expect-error - httpsOptions is deliberately omitted; the constructor must throw.
-            // eslint-disable-next-line no-new -- constructed only to assert that it throws.
             new Server({
                 port: 0,
                 serverType: 'https',
