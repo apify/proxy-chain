@@ -71,11 +71,11 @@
     "devEngines": {
         "packageManager": {
             "name": "pnpm",
-            "version": "12.26.0",
+            "version": "12.28.0",
             "onFail": "warn"
         }
     },
-    "packageManager": "pnpm@12.26.0",
+    "packageManager": "pnpm@12.28.0",
     "devDependencies": {
         "@apify/oxlint-config": "^0.4.1",
         "@apify/tsconfig": "^0.2.0",
