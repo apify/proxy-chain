@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+<!-- git-cliff-unreleased-start -->
+
+<!-- git-cliff-unreleased-end -->
+
+## [3.0.4](https://github.com/apify/proxy-chain/releases/tag/v3.0.4) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+- Destroy sockets of refused and half-closed CONNECT tunnels ([#763](https://github.com/apify/proxy-chain/pull/763)) ([00a6c9f](https://github.com/apify/proxy-chain/commit/00a6c9f7d886e6235d98b10b6e1a2ca619854313)) by [@bliuchak](https://github.com/bliuchak), closes [#751](https://github.com/apify/proxy-chain/issues/751)
+- Do not handle requests on unregistered or destroyed sockets ([#787](https://github.com/apify/proxy-chain/pull/787)) ([aaa35a9](https://github.com/apify/proxy-chain/commit/aaa35a94fdc49489aaedb7f069f94a65aa1526c1)) by [@VojtaM39](https://github.com/VojtaM39)
+
 ## [3.0.3](https://github.com/apify/proxy-chain/releases/tag/v3.0.3) (2026-11-09)
 
 ### 🐛 Bug Fixes
