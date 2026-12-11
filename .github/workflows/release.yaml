@@ -103,7 +103,6 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  token: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
                   fetch-depth: 0
 
             - name: Use Node.js 24
@@ -125,6 +124,14 @@ jobs:
                   name: ${{ needs.release_metadata.outputs.changelog_artifact_name }}
                   path: .
 
+            - name: Get Open Source Release Bot token
+              id: app-token
+              uses: apify/actions/get-github-app-token@fdcde7e606040a4668377b94402d43f37acd5b19 # v1.15.0
+              with:
+                  app: apify-open-source-release-bot
+                  permissions: |
+                      contents: write
+
             # Commits through the GitHub API, so the commit ends up signed. The `[skip ci]` marker
             # stops the beta publish from firing on the release commit.
             - name: Create the release commit
@@ -134,7 +141,7 @@ jobs:
                   message: 'chore(release): v${{ needs.release_metadata.outputs.version_number }} [skip ci]'
                   add: package.json CHANGELOG.md
                   pull: '--rebase --autostash'
-                  github-token: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
+                  github-token: ${{ steps.app-token.outputs.token }}
 
     publish:
         name: Publish ${{ needs.release_metadata.outputs.dist_tag }} to npm
@@ -179,12 +186,19 @@ jobs:
             deployment: false
 
         steps:
+            - name: Get Open Source Release Bot token
+              id: app-token
+              uses: apify/actions/get-github-app-token@fdcde7e606040a4668377b94402d43f37acd5b19 # v1.15.0
+              with:
+                  app: apify-open-source-release-bot
+                  permissions: |
+                      contents: write
+
             # Creates the `vX.Y.Z` tag on the release commit as a side effect.
             - name: Create the GitHub release
               uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
-              env:
-                  GITHUB_TOKEN: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
               with:
+                  token: ${{ steps.app-token.outputs.token }}
                   tag_name: ${{ needs.release_metadata.outputs.tag_name }}
                   name: ${{ needs.release_metadata.outputs.tag_name }}
                   target_commitish: ${{ needs.release_commit.outputs.commitish }}

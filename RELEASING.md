@@ -77,6 +77,7 @@ action deletes prerelease tags in its own clone before computing a version.
 - **npm trusted publisher** must point at `release.yaml`. Both the `latest` and the `beta` publish
   run from that file for this reason; moving a `pnpm publish` step into another workflow breaks the
   OIDC handshake until the npm configuration is updated to match.
-- **`APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN`** is required for the release commit and the GitHub release.
-  It is an organization secret, and its account has to be allowed to push to the protected `master`
-  branch.
+- **The Apify Open Source Release Bot** (`apify-open-source-release-bot`) makes the release commit
+  and the GitHub release, with a short-lived token from `apify/actions/get-github-app-token`.
+  `.github/app-token-policy.yaml` has to allow `release.yaml`, and the app has to be allowed to push
+  to the protected `master` branch.
