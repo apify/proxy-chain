@@ -5,6 +5,7 @@ import net from 'node:net';
 import { URL } from 'node:url';
 
 import type { Socket } from './socket.js';
+import { badGatewayStatusCodes, createCustomStatusHttpResponse, errorCodeToStatusCode } from './statuses.js';
 import { countTargetBytes } from './utils/count_target_bytes.js';
 import { linkTunnelSockets } from './utils/link_tunnel_sockets.js';
 
@@ -64,7 +65,11 @@ export const direct = (
         options.host = options.host.slice(1, -1);
     }
 
+    let isTunnelEstablished = false;
+
     const targetSocket = net.createConnection(options, () => {
+        isTunnelEstablished = true;
+
         try {
             sourceSocket.write(`HTTP/1.1 200 Connection Established\r\n\r\n`);
         } catch (error) {
@@ -78,10 +83,25 @@ export const direct = (
 
     const { proxyChainId } = sourceSocket;
 
-    targetSocket.on('error', (error) => {
+    targetSocket.on('error', (error: NodeJS.ErrnoException) => {
         server.log(proxyChainId, `Direct Destination Socket Error: ${error.stack}`);
 
-        sourceSocket.destroy();
+        if (isTunnelEstablished || sourceSocket.readyState !== 'open') {
+            sourceSocket.destroy();
+            return;
+        }
+
+        // The client is still waiting for the CONNECT response, so answer the way forward() does.
+        const statusCode = error.code === 'ENOTFOUND'
+            ? 404
+            : errorCodeToStatusCode[error.code!] ?? badGatewayStatusCodes.GENERIC_ERROR;
+
+        // Ending only sends FIN, see Server.sendSocketResponse().
+        sourceSocket.setTimeout(1000, () => {
+            sourceSocket.destroy();
+        });
+
+        sourceSocket.end(createCustomStatusHttpResponse(statusCode, ''));
     });
 
     sourceSocket.on('error', (error) => {
