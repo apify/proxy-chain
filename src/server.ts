@@ -351,6 +351,17 @@ export class Server extends EventEmitter {
     }
 
     /**
+     * Destroys a socket that is already destroyed or was not registered by `onConnection`.
+     * @returns `true` when the request on the socket must not be handled.
+     */
+    dropUnregisteredSocket(socket: Socket): boolean {
+        if (!socket.destroyed && socket.proxyChainId !== undefined) return false;
+
+        socket.destroy();
+        return true;
+    }
+
+    /**
      * Converts known errors to be instance of RequestError.
      */
     normalizeHandlerError(error: NodeJS.ErrnoException): NodeJS.ErrnoException {
@@ -369,6 +380,8 @@ export class Server extends EventEmitter {
      * Handles normal HTTP request by forwarding it to target host or the upstream proxy.
      */
     async onRequest(request: http.IncomingMessage, response: http.ServerResponse): Promise<void> {
+        if (this.dropUnregisteredSocket(request.socket as Socket)) return;
+
         try {
             const handlerOpts = await this.prepareRequestHandling(request);
             handlerOpts.srcResponse = response;
@@ -401,6 +414,8 @@ export class Server extends EventEmitter {
      * @param head The first packet of the tunneling stream (may be empty)
      */
     async onConnect(request: http.IncomingMessage, socket: Socket, head: Buffer): Promise<void> {
+        if (this.dropUnregisteredSocket(socket)) return;
+
         try {
             const handlerOpts = await this.prepareRequestHandling(request);
             handlerOpts.srcHead = head;
