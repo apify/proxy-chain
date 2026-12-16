@@ -15,7 +15,9 @@ ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 WORKDIR /home/node
 
-RUN corepack enable
+# Node 20 bundles corepack 0.34, which can't install pnpm 12+: it expects the `bin/pnpm.cjs`
+# that pnpm 12 no longer ships. Newer corepack downloads pnpm's standalone binary instead.
+RUN npm install --global corepack@0.37.0 && corepack enable
 
 COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile

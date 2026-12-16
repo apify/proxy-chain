@@ -224,35 +224,46 @@ describe('HTTPS proxy server resource cleanup', () => {
             closedConnections.push({ connectionId, stats });
         });
 
-        const socket = tls.connect({
-            port: server.port,
-            host: '127.0.0.1',
-            rejectUnauthorized: false,
+        // Local CONNECT target, so the test doesn't depend on reaching the internet.
+        const target = net.createServer((targetSocket) => {
+            targetSocket.on('error', () => {});
         });
+        await new Promise<void>((resolve) => target.listen(0, '127.0.0.1', resolve));
+        const targetHost = `127.0.0.1:${getServerPort(target)}`;
 
-        await new Promise<void>((resolve) => socket.on('secureConnect', resolve));
-
-        socket.write('CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n');
-
-        await new Promise<void>((resolve, reject) => {
-            const timeout = setTimeout(() => reject(new Error('Timeout waiting for CONNECT response')), 3000);
-
-            socket.on('data', (data) => {
-                if (data.toString().includes('200')) {
-                    clearTimeout(timeout);
-                    socket.destroy(); // Abrupt close.
-                    resolve();
-                }
+        try {
+            const socket = tls.connect({
+                port: server.port,
+                host: '127.0.0.1',
+                rejectUnauthorized: false,
             });
 
-            socket.on('error', () => {});
-        });
+            await new Promise<void>((resolve) => socket.on('secureConnect', resolve));
 
-        await new Promise<void>((resolve) => socket.on('close', resolve));
-        await wait(500);
+            socket.write(`CONNECT ${targetHost} HTTP/1.1\r\nHost: ${targetHost}\r\n\r\n`);
 
-        expect(server.getConnectionIds()).toHaveLength(0);
-        expect(closedConnections).toHaveLength(1);
+            await new Promise<void>((resolve, reject) => {
+                const timeout = setTimeout(() => reject(new Error('Timeout waiting for CONNECT response')), 3000);
+
+                socket.on('data', (data) => {
+                    if (data.toString().includes('200')) {
+                        clearTimeout(timeout);
+                        socket.destroy(); // Abrupt close.
+                        resolve();
+                    }
+                });
+
+                socket.on('error', () => {});
+            });
+
+            await new Promise<void>((resolve) => socket.on('close', resolve));
+            await wait(500);
+
+            expect(server.getConnectionIds()).toHaveLength(0);
+            expect(closedConnections).toHaveLength(1);
+        } finally {
+            await closeServer(target);
+        }
     });
 
     it('handles multiple HTTP requests over single TLS connection (keep-alive)', async () => {
