@@ -10,7 +10,24 @@ export const customConnect = async (socket: net.Socket, server: http.Server): Pr
     // (whether any additional sockets are used).
 
     const asyncWrite = promisify(socket.write).bind(socket);
-    await asyncWrite('HTTP/1.1 200 Connection Established\r\n\r\n');
+
+    // The client may have disconnected while `prepareRequestFunction` was running.
+    // That is a normal event, not a proxy error, so end the request quietly.
+    if (socket.destroyed || !socket.writable) {
+        socket.destroy();
+        return;
+    }
+
+    try {
+        await asyncWrite('HTTP/1.1 200 Connection Established\r\n\r\n');
+    } catch (error) {
+        const { code } = error as NodeJS.ErrnoException;
+        if (code === 'EPIPE' || code === 'ECONNRESET' || code === 'ERR_STREAM_DESTROYED') {
+            socket.destroy();
+            return;
+        }
+        throw error;
+    }
     server.emit('connection', socket);
 
     return new Promise((resolve) => {
