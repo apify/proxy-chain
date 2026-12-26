@@ -20,13 +20,13 @@
 
 ## Releases
 
-- [`.github/workflows/release.yaml`](../../.github/workflows/release.yaml) publishes a beta on every push to `master`, and `latest` when a GitHub Release is published.
-- `.github/scripts/before-beta-release.cjs` fails the build if the `version` in `package.json` already exists on npm, so bump it in the PR.
+- See [`RELEASING.md`](../../RELEASING.md) for the full release process (`release.yaml` runs on pushes to `master` and manual dispatch).
+- Do not bump `version` in `package.json` or edit `CHANGELOG.md` in a PR: versions are derived from Conventional Commits, and the PR title decides the release.
 - The package is published and widely depended on. Adding to `src/index.ts` is cheap, changing or removing from it is a major version.
 
 ## CI
 
-- [`.github/workflows/check.yaml`](../../.github/workflows/check.yaml) runs lint and type-check on Node 24, unit tests on Node 20, 22, 24 and 26, e2e on Node 20, 24 and 26, and the Bun jobs.
+- [`.github/workflows/check.yaml`](../../.github/workflows/check.yaml) runs lint and type-check on Node 26, unit tests on Node 20, 22, 24 and 26, e2e on Node 20, 24 and 26, and the Bun jobs.
 - `[skip ci]` in the head commit message skips every job.
 
 ## Reviews
