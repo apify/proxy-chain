@@ -39,6 +39,17 @@ const createServer = () => {
     return { server, prepareRequestFunction };
 };
 
+describe('Server.prepareRequestHandling()', () => {
+    it.each([true, undefined])('passes on tunnelHttpRequests set to %s', async (tunnelHttpRequests) => {
+        const server = new Server({ port: 0, prepareRequestFunction: () => ({ tunnelHttpRequests }) });
+        const request = createRequest(new net.Socket(), 'GET', 'http://example.com/');
+
+        const handlerOpts = await server.prepareRequestHandling(request);
+
+        expect(handlerOpts.tunnelHttpRequests).toBe(tunnelHttpRequests);
+    });
+});
+
 describe.each(Object.values(SOCKET_STATE))('Server with a %s socket', (socketState) => {
     it('onRequest() does not handle the request', async () => {
         const { server, prepareRequestFunction } = createServer();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { refusedConnectToStatusCode } from '../../src/statuses.js';
 import { isHopByHopHeader } from '../../src/utils/is_hop_by_hop_header.js';
 import { parseAuthorizationHeader } from '../../src/utils/parse_authorization_header.js';
 import { redactUrl } from '../../src/utils/redact_url.js';
@@ -27,6 +28,17 @@ describe('tools.redactUrl()', () => {
 
         expect(redactUrl('http://username:p@%%w0rd@[2001:db8:85a3:8d3:1319:8a2e:370:7348]:12345/'))
             .toBe('http://username:<redacted>@[2001:db8:85a3:8d3:1319:8a2e:370:7348]:12345/');
+    });
+});
+
+describe('refusedConnectToStatusCode()', () => {
+    it.each([
+        [401, 597],
+        [407, 597],
+        [403, 590],
+        [undefined, 590],
+    ])('translates %s to %s', (upstreamStatusCode, expectedStatusCode) => {
+        expect(refusedConnectToStatusCode(upstreamStatusCode)).toBe(expectedStatusCode);
     });
 });
 

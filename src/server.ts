@@ -18,6 +18,8 @@ import { direct } from './direct.js';
 import type { HandlerOpts as ForwardOpts } from './forward.js';
 import { forward } from './forward.js';
 import { forwardSocks } from './forward_socks.js';
+import type { HandlerOpts as ForwardTunnelOpts } from './forward_tunnel.js';
+import { forwardTunnel } from './forward_tunnel.js';
 import { RequestError } from './request_error.js';
 import type { Socket, TLSSocket } from './socket.js';
 import { badGatewayStatusCodes } from './statuses.js';
@@ -70,6 +72,7 @@ type HandlerOpts = {
     trgParsed: URL | null;
     upstreamProxyUrlParsed: URL | null;
     ignoreUpstreamProxyCertificate: boolean;
+    tunnelHttpRequests?: boolean;
     isHttp: boolean;
     customResponseFunction?: CustomResponseOpts['customResponseFunction'] | null;
     customConnectServer?: http.Server | null;
@@ -99,6 +102,7 @@ export type PrepareRequestFunctionResult = {
     failMsg?: string;
     upstreamProxyUrl?: string | null;
     ignoreUpstreamProxyCertificate?: boolean;
+    tunnelHttpRequests?: boolean;
     localAddress?: string;
     ipFamily?: number;
     dnsLookup?: typeof dns['lookup'];
@@ -400,6 +404,12 @@ export class Server extends EventEmitter {
                 return;
             }
 
+            if (handlerOpts.upstreamProxyUrlParsed && handlerOpts.tunnelHttpRequests) {
+                this.log(proxyChainId, 'Using forwardTunnel()');
+                await forwardTunnel(request, response, handlerOpts as ForwardTunnelOpts);
+                return;
+            }
+
             this.log(proxyChainId, 'Using forward()');
             await forward(request, response, handlerOpts as ForwardOpts);
         } catch (error) {
@@ -564,6 +574,7 @@ export class Server extends EventEmitter {
         const handlerOpts = this.getHandlerOpts(request);
         const funcResult = await this.callPrepareRequestFunction(request, handlerOpts);
 
+        handlerOpts.tunnelHttpRequests = funcResult.tunnelHttpRequests;
         handlerOpts.localAddress = funcResult.localAddress;
         handlerOpts.ipFamily = funcResult.ipFamily;
         handlerOpts.dnsLookup = funcResult.dnsLookup;
