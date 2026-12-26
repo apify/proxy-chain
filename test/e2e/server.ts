@@ -178,6 +178,7 @@ type TestSuiteConfig = {
     mainProxyServerType?: 'http' | 'https';
     useUpstreamProxy?: boolean;
     upstreamProxyAuth?: UpstreamProxyAuth | null;
+    tunnelHttpRequests?: boolean;
     testCustomResponse?: boolean;
 };
 
@@ -187,7 +188,7 @@ type TestSuiteConfig = {
  * @return {function(...[*]=)}
  */
 const createTestSuite = ({
-    useSsl, useMainProxy, mainProxyAuth, mainProxyServerType, useUpstreamProxy, upstreamProxyAuth, testCustomResponse,
+    useSsl, useMainProxy, mainProxyAuth, mainProxyServerType, useUpstreamProxy, upstreamProxyAuth, tunnelHttpRequests, testCustomResponse,
 }: TestSuiteConfig) => {
     return () => {
         let freePorts: number[];
@@ -284,6 +285,7 @@ const createTestSuite = ({
                         const result: PrepareRequestFunctionResult = {
                             requestAuthentication: false,
                             upstreamProxyUrl: null,
+                            tunnelHttpRequests,
                         };
                         // If prepareRequestFunction() will cause error, don't add to this test array as it will fail in afterAll()
                         let addToMainProxyServerConnectionIds = true;
@@ -988,7 +990,8 @@ const createTestSuite = ({
                 const opts = getRequestOpts(`http://${NON_EXISTENT_HOSTNAME}`);
                 return httpRequest(opts)
                     .then((response) => {
-                        expect(response.statusCode).toBe(404);
+                        // The upstream proxy can only refuse the tunnel, its own response is not passed on.
+                        expect(response.statusCode).toBe(tunnelHttpRequests ? 590 : 404);
                     });
             });
 
@@ -1729,6 +1732,18 @@ mainProxyServerTypeVariants.forEach((mainProxyServerType) => {
                 });
             });
         });
+    });
+});
+
+// The same tests, but plain HTTP requests go through the upstream proxy in a CONNECT tunnel.
+mainProxyServerTypeVariants.forEach((mainProxyServerType) => {
+    describeTestSuite(`Server (HTTP -> ${mainProxyServerType.toUpperCase()} Main proxy -> Upstream proxy over CONNECT -> Target)`, {
+        useMainProxy: true,
+        useUpstreamProxy: true,
+        mainProxyAuth: mainProxyAuthVariants[1],
+        mainProxyServerType,
+        upstreamProxyAuth: upstreamProxyAuthVariants[2],
+        tunnelHttpRequests: true,
     });
 });
 
