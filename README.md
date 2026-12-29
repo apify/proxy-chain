@@ -82,6 +82,10 @@ const server = new Server({
             // Or use SOCKS4/5 proxy, e.g.
             // upstreamProxyUrl: `socks://username:password@proxy.example.com:1080`,
 
+            // Applies to HTTP/HTTPS upstream proxy. If set to true, plain HTTP requests are also sent through it
+            // in a CONNECT tunnel, see "Tunneling HTTP requests through the upstream proxy" below. By default "false".
+            tunnelHttpRequests: true,
+
             // Applies to HTTPS upstream proxy. If set to true, requests made to the proxy will
             // ignore certificate errors. Useful when upstream proxy uses self-signed certificate. By default "false".
             ignoreUpstreamProxyCertificate: true
@@ -248,7 +252,32 @@ console.log(`Proxy server is listening on port ${server.port}`);
 
 **Note:** Custom agents are only supported for HTTP and HTTPS upstream proxies. SOCKS upstream proxies use direct socket connections and do not support custom agents.
 
-**Note:** Pooling applies to requests for `http://` URLs, whether the upstream proxy is HTTP or HTTPS. Requests for `https://` URLs reach the upstream as a `CONNECT` tunnel. A connection that has carried a tunnel is never returned to the agent's pool, so each tunnel gets its own upstream connection, even with `keepAlive: true`. Requests sent inside one tunnel share its connection, but separate tunnels don't share connections.
+**Note:** Pooling applies to requests for `http://` URLs, whether the upstream proxy is HTTP or HTTPS, unless they are sent with `tunnelHttpRequests`. Requests for `https://` URLs reach the upstream as a `CONNECT` tunnel. A connection that has carried a tunnel is never returned to the agent's pool, so each tunnel gets its own upstream connection, even with `keepAlive: true`. Requests sent inside one tunnel share its connection, but separate tunnels don't share connections.
+
+## Tunneling HTTP requests through the upstream proxy
+
+Requests for `https://` URLs reach a HTTP/HTTPS upstream proxy as a `CONNECT` tunnel, but requests for `http://` URLs are
+forwarded to it as they are, so it has to understand them. If the upstream proxy only supports `CONNECT`, or if it should not
+process the requests, return `tunnelHttpRequests: true` from `prepareRequestFunction`:
+
+```javascript
+import { Server } from 'proxy-chain';
+
+const server = new Server({
+    port: 8000,
+    prepareRequestFunction: () => ({
+        upstreamProxyUrl: 'http://username:password@proxy.example.com:3128',
+        tunnelHttpRequests: true,
+    }),
+});
+```
+
+A request for `http://example.com/path` then opens a tunnel to `example.com:80`, and `GET /path` is sent through it.
+
+- Every request gets its own tunnel, which is closed once the response ends.
+- The `tunnelConnectResponded` and `tunnelConnectFailed` events are emitted for these tunnels too.
+- If the upstream proxy refuses the tunnel, the client gets `597` for a `401` or `407` response and `590` for any other.
+- The option has no effect without an upstream proxy or with a SOCKS one, where requests are never sent to a HTTP proxy.
 
 ## SOCKS support
 SOCKS protocol is supported for versions 4 and 5, specifically: `['socks', 'socks4', 'socks4a', 'socks5', 'socks5h']`, where `socks` will default to version 5.

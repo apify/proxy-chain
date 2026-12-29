@@ -4,6 +4,7 @@ import https from 'node:https';
 import { pipeline } from 'node:stream/promises';
 import type { URL } from 'node:url';
 
+import { RequestError } from './request_error.js';
 import { badGatewayStatusCodes, errorCodeToStatusCode } from './statuses.js';
 import type { SocketWithPreviousStats } from './utils/count_target_bytes.js';
 import { countTargetBytes } from './utils/count_target_bytes.js';
@@ -29,6 +30,8 @@ export interface HandlerOpts {
     dnsLookup?: typeof dns['lookup'];
     httpAgent?: http.Agent;
     httpsAgent?: https.Agent;
+    /** Set by `forwardTunnel()`. Its connections lead through the upstream proxy to the target. */
+    tunnelAgent?: http.Agent;
 }
 
 /**
@@ -53,8 +56,10 @@ export const forward = async (
     response: http.ServerResponse,
     handlerOpts: HandlerOpts,
 ): Promise<void> => new Promise((resolve, reject) => {
-    const proxy = handlerOpts.upstreamProxyUrlParsed;
-    const origin = proxy ? proxy.origin : request.url;
+    const { upstreamProxyUrlParsed: proxy, tunnelAgent } = handlerOpts;
+    // Inside a tunnel, the request is sent the same way as if there was no proxy.
+    const isSentToProxy = proxy && !tunnelAgent;
+    const origin = isSentToProxy ? proxy.origin : request.url;
 
     const options: Options = {
         method: request.method!,
@@ -66,7 +71,7 @@ export const forward = async (
     };
 
     // In case of proxy the path needs to be an absolute URL
-    if (proxy) {
+    if (isSentToProxy) {
         options.path = request.url;
 
         try {
@@ -122,10 +127,13 @@ export const forward = async (
 
         : http.request(origin!, {
             ...options as unknown as http.RequestOptions,
-            agent: handlerOpts.httpAgent,
+            agent: tunnelAgent ?? handlerOpts.httpAgent,
         }, requestCallback);
 
     client.once('socket', (socket: SocketWithPreviousStats) => {
+        // `forwardTunnel()` counts the whole tunnel, including its CONNECT request.
+        if (tunnelAgent) return;
+
         // Socket can be re-used by multiple requests.
         // That's why we need to track the previous stats.
         socket.previousBytesRead = socket.bytesRead;
@@ -150,6 +158,12 @@ export const forward = async (
     client.on('error', (error: NodeJS.ErrnoException) => {
         if (response.headersSent) {
             resolve();
+            return;
+        }
+
+        // The upstream proxy has refused the tunnel.
+        if (error instanceof RequestError) {
+            reject(error);
             return;
         }
 

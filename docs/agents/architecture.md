@@ -11,6 +11,7 @@
   | Request | Upstream | Handler |
   |---|---|---|
   | HTTP | none, or HTTP/HTTPS | [`src/forward.ts`](../../src/forward.ts) |
+  | HTTP | HTTP/HTTPS with `tunnelHttpRequests` | [`src/forward_tunnel.ts`](../../src/forward_tunnel.ts), then `forward.ts` |
   | HTTP | SOCKS | [`src/forward_socks.ts`](../../src/forward_socks.ts) |
   | HTTP | `customResponseFunction` | [`src/custom_response.ts`](../../src/custom_response.ts) |
   | CONNECT | none | [`src/direct.ts`](../../src/direct.ts) |

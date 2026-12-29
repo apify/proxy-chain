@@ -70,6 +70,13 @@ export const errorCodeToStatusCode: {[errorCode: string]: HttpStatusCode | undef
     ETIMEDOUT: badGatewayStatusCodes.TIMEOUT,
 } as const;
 
+/** Translates the status code an upstream proxy has refused a CONNECT request with. */
+export const refusedConnectToStatusCode = (upstreamStatusCode?: number): HttpStatusCode => {
+    return upstreamStatusCode === 401 || upstreamStatusCode === 407
+        ? badGatewayStatusCodes.AUTH_FAILED
+        : badGatewayStatusCodes.NON_200;
+};
+
 export const socksErrorMessageToStatusCode = (socksErrorMessage: string): typeof badGatewayStatusCodes[keyof typeof badGatewayStatusCodes] => {
     switch (socksErrorMessage) {
         case 'Proxy connection timed out':

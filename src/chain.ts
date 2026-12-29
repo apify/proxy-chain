@@ -6,7 +6,9 @@ import https from 'node:https';
 import type { URL } from 'node:url';
 
 import type { Socket } from './socket.js';
-import { badGatewayStatusCodes, createCustomStatusHttpResponse, errorCodeToStatusCode } from './statuses.js';
+import {
+    badGatewayStatusCodes, createCustomStatusHttpResponse, errorCodeToStatusCode, refusedConnectToStatusCode,
+} from './statuses.js';
 import type { SocketWithPreviousStats } from './utils/count_target_bytes.js';
 import { countTargetBytes } from './utils/count_target_bytes.js';
 import { getBasicAuthorizationHeader } from './utils/get_basic.js';
@@ -43,6 +45,42 @@ interface ChainOpts {
 }
 
 /**
+ * Creates the request that asks the upstream HTTP proxy server for a tunnel to `target`.
+ * The caller has to handle its events and `end()` it.
+ */
+export const createConnectRequest = (target: string, handlerOpts: HandlerOpts): http.ClientRequest => {
+    const { upstreamProxyUrlParsed: proxy } = handlerOpts;
+
+    const options: Options = {
+        method: 'CONNECT',
+        path: target,
+        headers: {
+            host: target,
+        },
+        localAddress: handlerOpts.localAddress,
+        family: handlerOpts.ipFamily,
+        lookup: handlerOpts.dnsLookup,
+    };
+
+    if (proxy.username || proxy.password) {
+        options.headers['proxy-authorization'] = getBasicAuthorizationHeader(proxy);
+    }
+
+    const client = proxy.protocol === 'https:'
+        ? https.request(proxy.origin, {
+            ...options,
+            rejectUnauthorized: !handlerOpts.ignoreUpstreamProxyCertificate,
+            agent: handlerOpts.httpsAgent,
+        })
+        : http.request(proxy.origin, {
+            ...options,
+            agent: handlerOpts.httpAgent,
+        });
+
+    return client;
+};
+
+/**
  * Passes the traffic to upstream HTTP proxy server.
  * Client -> Apify -> Upstream -> Web
  * Client <- Apify <- Upstream <- Web
@@ -70,33 +108,9 @@ export const chain = (
 
     const { proxyChainId } = sourceSocket;
 
-    const { upstreamProxyUrlParsed: proxy, customTag } = handlerOpts;
+    const { customTag } = handlerOpts;
 
-    const options: Options = {
-        method: 'CONNECT',
-        path: request.url,
-        headers: {
-            host: request.url!,
-        },
-        localAddress: handlerOpts.localAddress,
-        family: handlerOpts.ipFamily,
-        lookup: handlerOpts.dnsLookup,
-    };
-
-    if (proxy.username || proxy.password) {
-        options.headers['proxy-authorization'] = getBasicAuthorizationHeader(proxy);
-    }
-
-    const client = proxy.protocol === 'https:'
-        ? https.request(proxy.origin, {
-            ...options,
-            rejectUnauthorized: !handlerOpts.ignoreUpstreamProxyCertificate,
-            agent: handlerOpts.httpsAgent,
-        })
-        : http.request(proxy.origin, {
-            ...options,
-            agent: handlerOpts.httpAgent,
-        });
+    const client = createConnectRequest(request.url!, handlerOpts);
 
     client.once('socket', (targetSocket: SocketWithPreviousStats) => {
         // Socket can be re-used by multiple requests.
@@ -132,11 +146,8 @@ export const chain = (
                 sourceSocket.end();
             } else {
                 const { statusCode } = response;
-                const status = statusCode === 401 || statusCode === 407
-                    ? badGatewayStatusCodes.AUTH_FAILED
-                    : badGatewayStatusCodes.NON_200;
 
-                sourceSocket.end(createCustomStatusHttpResponse(status, `UPSTREAM${statusCode}`));
+                sourceSocket.end(createCustomStatusHttpResponse(refusedConnectToStatusCode(statusCode), `UPSTREAM${statusCode}`));
             }
 
             server.emit('tunnelConnectFailed', {
