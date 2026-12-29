@@ -374,7 +374,9 @@ with the following properties:
     'X-My-Header': 'bla bla',
   }
 
-  // Optional string with the body of the HTTP response
+  // Optional body of the HTTP response. A string or Buffer is written in one go.
+  // A Readable stream is piped, so a large or not-yet-finished body does not
+  // have to be held in memory. `encoding` only applies to a string body.
   body: 'My custom response',
 
   // Optional encoding of the body. If not provided, defaults to 'UTF-8'

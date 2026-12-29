@@ -1,10 +1,11 @@
 import type { Buffer } from 'node:buffer';
 import type http from 'node:http';
+import { Readable } from 'node:stream';
 
 export interface CustomResponse {
     statusCode?: number;
     headers?: Record<string, string>;
-    body?: string | Buffer;
+    body?: string | Buffer | Readable;
     encoding?: BufferEncoding;
 }
 
@@ -36,5 +37,20 @@ export const handleCustomResponse = async (
         }
     }
 
-    response.end(customResponse.body, customResponse.encoding!);
+    const { body } = customResponse;
+    if (body instanceof Readable) {
+        await new Promise<void>((resolve, reject) => {
+            const fail = (error: Error) => {
+                body.destroy();
+                response.destroy(error);
+                reject(error);
+            };
+            body.once('error', fail);
+            response.once('error', fail);
+            body.pipe(response).once('finish', resolve);
+        });
+        return;
+    }
+
+    response.end(body, customResponse.encoding!);
 };
