@@ -133,6 +133,7 @@ export type ServerOptions = HttpServerOptions | HttpsServerOptions;
 /**
  * Represents the proxy server.
  * It emits the 'requestFailed' event on unexpected request errors, with the following parameter `{ error, request }`.
+ * It emits the 'requestFinished' event when an HTTP request-response cycle finishes, with parameter `{ connectionId, request, response, stats }`.
  * It emits the 'connectionClosed' event when connection to proxy server is closed, with parameter `{ connectionId, stats }`.
  * It emits the 'tlsError' event on TLS handshake failures (HTTPS servers only), with parameter `{ error, socket }`.
  * with parameter `{ connectionId, reason, hasParent, parentType }`.
@@ -381,12 +382,38 @@ export class Server extends EventEmitter {
      */
     async onRequest(request: http.IncomingMessage, response: http.ServerResponse): Promise<void> {
         if (this.dropUnregisteredSocket(request.socket as Socket)) return;
+        const { proxyChainId } = request.socket as Socket;
+        const startStats = proxyChainId != null ? this.getConnectionStats(proxyChainId) : undefined;
+        let finishedEmitted = false;
+        const emitRequestFinished = () => {
+            if (finishedEmitted) return;
+            finishedEmitted = true;
+            const endStats = proxyChainId != null ? this.getConnectionStats(proxyChainId) : undefined;
+            const stats: ConnectionStats | undefined = startStats && endStats
+                ? {
+                    srcTxBytes: Math.max(0, endStats.srcTxBytes - startStats.srcTxBytes),
+                    srcRxBytes: Math.max(0, endStats.srcRxBytes - startStats.srcRxBytes),
+                    trgTxBytes: endStats.trgTxBytes !== null && startStats.trgTxBytes !== null
+                        ? Math.max(0, endStats.trgTxBytes - startStats.trgTxBytes)
+                        : endStats.trgTxBytes,
+                    trgRxBytes: endStats.trgRxBytes !== null && startStats.trgRxBytes !== null
+                        ? Math.max(0, endStats.trgRxBytes - startStats.trgRxBytes)
+                        : endStats.trgRxBytes,
+                }
+                : undefined;
+            this.emit('requestFinished', {
+                connectionId: proxyChainId,
+                request,
+                response,
+                stats,
+            });
+        };
+        response.once('finish', emitRequestFinished);
+        response.once('close', emitRequestFinished);
 
         try {
             const handlerOpts = await this.prepareRequestHandling(request);
             handlerOpts.srcResponse = response;
-
-            const { proxyChainId } = request.socket as Socket;
 
             if (handlerOpts.customResponseFunction) {
                 this.log(proxyChainId, 'Using handleCustomResponse()');
