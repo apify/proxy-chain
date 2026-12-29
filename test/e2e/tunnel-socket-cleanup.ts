@@ -1,4 +1,5 @@
 import type { Buffer } from 'node:buffer';
+import type dns from 'node:dns';
 import { once } from 'node:events';
 import net from 'node:net';
 
@@ -137,6 +138,39 @@ describe('CONNECT tunnel socket cleanup', () => {
             await vi.waitFor(() => expect(upstreamSocket?.destroyed).toBe(true));
             // The socket is destroyed only after the listeners have run, so they can still inspect it.
             expect(upstreamAddress).toBe('127.0.0.1');
+        });
+
+        it('is answered with 594 when a directly connected target refuses the connection', async () => {
+            // Take a free port and release it, so that nothing listens on it.
+            const targetPort = await startPeer(() => {});
+            await closeServer(peerServers.pop()!);
+            const server = await startProxy();
+
+            const { socket, statusLine } = await openTunnel(server, `127.0.0.1:${targetPort}`);
+
+            expect(statusLine).toBe('HTTP/1.1 594 Connection Refused');
+            await once(socket, 'end');
+            socket.end();
+            await vi.waitFor(() => expect(server.getConnectionIds()).toHaveLength(0));
+        });
+
+        it('is answered with 404 when the hostname of a directly connected target does not resolve', async () => {
+            const dnsLookup = ((hostname: string, _options: unknown, callback: (error: NodeJS.ErrnoException) => void) => {
+                callback(Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), { code: 'ENOTFOUND' }));
+            }) as unknown as typeof dns.lookup;
+            const server = new Server({
+                port: 0,
+                prepareRequestFunction: () => ({ dnsLookup }),
+            });
+            proxyServer = server;
+            await server.listen();
+
+            const { socket, statusLine } = await openTunnel(server, 'unknown-host.test:443');
+
+            expect(statusLine).toBe('HTTP/1.1 404 Not Found');
+            await once(socket, 'end');
+            socket.end();
+            await vi.waitFor(() => expect(server.getConnectionIds()).toHaveLength(0));
         });
     });
 
