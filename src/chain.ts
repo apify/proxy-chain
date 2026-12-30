@@ -91,11 +91,11 @@ export const chain = (
         ? https.request(proxy.origin, {
             ...options,
             rejectUnauthorized: !handlerOpts.ignoreUpstreamProxyCertificate,
-            agent: handlerOpts.httpsAgent,
+            agent: handlerOpts.httpsAgent ?? false,
         })
         : http.request(proxy.origin, {
             ...options,
-            agent: handlerOpts.httpAgent,
+            agent: handlerOpts.httpAgent ?? false,
         });
 
     client.once('socket', (targetSocket: SocketWithPreviousStats) => {
