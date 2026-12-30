@@ -210,6 +210,8 @@ curl --proxy-insecure -x https://localhost:8443 -k https://example.com
 
 ## Use custom HTTP agents for connection pooling
 
+By default, CONNECT requests bypass Node's `globalAgent` and open a fresh connection to the upstream proxy. Pass `httpAgent` or `httpsAgent` to use a custom agent for CONNECT requests.
+
 You can provide custom HTTP/HTTPS agents to enable connection pooling and reuse with upstream proxies. This is particularly useful for maintaining sticky IP addresses or reducing connection overhead:
 
 ```javascript
